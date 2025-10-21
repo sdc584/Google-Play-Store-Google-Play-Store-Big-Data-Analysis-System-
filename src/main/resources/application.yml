@@ -1,0 +1,66 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: google-playstore-analysis
+  
+  thymeleaf:
+    cache: false
+    encoding: UTF-8
+    mode: HTML
+    prefix: classpath:/templates/
+    suffix: .html
+  
+  web:
+    resources:
+      static-locations: classpath:/static/
+      cache:
+        period: 0
+
+# Spark配置
+spark:
+  app-name: Google Play Store Analysis
+  master: local[*]
+  sql:
+    adaptive:
+      enabled: true
+      coalescePartitions:
+        enabled: true
+  serializer: org.apache.spark.serializer.KryoSerializer
+
+# HDFS配置
+hdfs:
+  namenode: hdfs://localhost:9000
+  data-path: /data/Google-Playstore.csv
+  output-path: /output/cleaned_playstore_data
+  results-path: /results
+
+# 日志配置
+logging:
+  level:
+    com.bigdata.playstore: INFO
+    org.apache.spark: WARN
+    org.apache.hadoop: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/application.log
+
+# 应用配置
+app:
+  data:
+    source: hdfs
+    local-path: src/main/resources/data/
+    batch-size: 10000
+  
+  analysis:
+    enable-cache: true
+    parallelism: 4
+    
+  web:
+    enable-cors: true
+    max-request-size: 10MB

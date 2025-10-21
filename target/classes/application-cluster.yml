@@ -1,0 +1,143 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: google-playstore-analysis
+  
+  thymeleaf:
+    cache: false
+    encoding: UTF-8
+    mode: HTML
+    prefix: classpath:/templates/
+    suffix: .html
+  
+  web:
+    resources:
+      static-locations: classpath:/static/
+      cache:
+        period: 0
+
+# 三机分布式Spark配置
+spark:
+  app-name: Google Play Store Analysis - Cluster Mode
+  # 连接到su1的Spark Master
+  master: spark://su1:7077
+  sql:
+    adaptive:
+      enabled: true
+      coalescePartitions:
+        enabled: true
+  serializer: org.apache.spark.serializer.KryoSerializer
+  # 集群模式配置
+  driver:
+    memory: 2g
+    cores: 2
+    host: su1
+  executor:
+    memory: 4g
+    cores: 2
+    instances: 6  # 3台机器，每台2个executor
+  default:
+    parallelism: 12  # 3机器 * 2核心 * 2 = 12
+
+# 三机分布式HDFS配置
+hdfs:
+  # 连接到su1的NameNode
+  namenode: hdfs://su1:9000
+  data-path: /data/Google-Playstore.csv
+  output-path: /output/cleaned_playstore_data
+  results-path: /results
+  # 副本数设置为3（三台DataNode）
+  replication: 3
+
+# 集群节点配置
+cluster:
+  nodes:
+    su1:
+      ip: su1
+      roles: [namenode, master, worker, historyserver, nodemanager, jobhistoryserver]
+      services:
+        namenode: 9000
+        spark-master: 7077
+        spark-worker: 8081
+        history-server: 18080
+        yarn-nodemanager: 8042
+    su2:
+      ip: su2  
+      roles: [datanode, worker, resourcemanager, nodemanager]
+      services:
+        datanode: 9864
+        spark-worker: 8081
+        yarn-resourcemanager: 8088
+        yarn-nodemanager: 8042
+    su3:
+      ip: su3
+      roles: [datanode, secondarynamenode, worker, nodemanager]
+      services:
+        datanode: 9864
+        secondary-namenode: 9868
+        spark-worker: 8081
+        yarn-nodemanager: 8042
+
+# 监控配置
+monitoring:
+  urls:
+    namenode-ui: http://su1:9870
+    spark-master-ui: http://su1:8080
+    spark-history: http://su1:18080
+    yarn-resourcemanager: http://su2:8088
+    job-history: http://su1:19888
+
+# 日志配置
+logging:
+  level:
+    com.bigdata.playstore: INFO
+    org.apache.spark: WARN
+    org.apache.hadoop: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/application-cluster.log
+
+# 应用配置
+app:
+  data:
+    source: hdfs
+    local-path: /data/
+    batch-size: 50000  # 增大批处理大小以利用集群性能
+  
+  analysis:
+    enable-cache: true
+    parallelism: 12  # 匹配集群总核心数
+    
+  web:
+    enable-cors: true
+    max-request-size: 50MB
+
+# 性能调优配置
+performance:
+  spark:
+    # 序列化配置
+    serializer: org.apache.spark.serializer.KryoSerializer
+    kryo:
+      registrationRequired: false
+    # 内存配置
+    sql:
+      execution:
+        memory:
+          fraction: 0.8
+      shuffle:
+        partitions: 200
+    # 网络配置
+    network:
+      timeout: 300s
+    # 动态资源分配
+    dynamicAllocation:
+      enabled: true
+      minExecutors: 3
+      maxExecutors: 9
+      initialExecutors: 6
